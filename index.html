@@ -26,17 +26,29 @@
 </main>
 <script>
 // Link format: #n=<phone>&b=<url-encoded message>. The part after # never reaches a server.
+// Runs on first load AND whenever the hash changes: a reused tab that gets a new link only changes
+// the part after #, which does not reload the page (that was why a second tap was needed).
 (function(){
-  var p=new URLSearchParams(location.hash.slice(1));
-  var n=(p.get('n')||'').replace(/[^\d+]/g,''), b=p.get('b')||'';
-  var msg=document.getElementById('msg'), go=document.getElementById('go'), note=document.getElementById('note');
-  if(!n){ msg.hidden=true; go.hidden=true; note.textContent='This link is missing a phone number.'; return; }
-  msg.textContent=b;
-  var href='sms:'+n+'?&body='+encodeURIComponent(b);
-  go.href=href;
-  try{ history.replaceState(null,'',location.pathname); }catch(e){}
-  location.href=href;
-  setTimeout(function(){ note.textContent='If Messages didn’t open, tap the button.'; },1200);
+  var msg=document.getElementById('msg'), go=document.getElementById('go'), note=document.getElementById('note'), timer=null;
+  function handle(){
+    var h=location.hash.slice(1);
+    if(!h) return; // nothing new (e.g. after we cleared the address ourselves)
+    var p=new URLSearchParams(h);
+    var n=(p.get('n')||'').replace(/[^\d+]/g,''), b=p.get('b')||'';
+    clearTimeout(timer);
+    if(!n){ msg.hidden=true; go.hidden=true; note.textContent='This link is missing a phone number.'; return; }
+    msg.hidden=false; go.hidden=false;
+    msg.textContent=b;
+    var href='sms:'+n+'?&body='+encodeURIComponent(b);
+    go.href=href;
+    note.textContent='Opening Messages\u2026';
+    try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
+    location.href=href;
+    timer=setTimeout(function(){ note.textContent='If Messages didn\u2019t open, tap the button.'; },1200);
+  }
+  window.addEventListener('hashchange',handle);
+  window.addEventListener('pageshow',function(e){ if(e.persisted) handle(); });
+  handle();
 })();
 </script>
 </body>
